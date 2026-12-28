@@ -20,16 +20,21 @@ touch-action:none;
 /* === Floating header === */
 .floating-top{
 position:fixed;top:4px;right:6px;z-index:30;
-display:flex;align-items:center;gap:8px;
+display:flex;align-items:center;gap:8px;flex-wrap:wrap;
 background:#fff8;padding:4px 8px;border-radius:8px;
 backdrop-filter:blur(4px);
 }
-.l1-instruction{font-size:15px;font-weight:700;}
-#btnSubmitL1{
+.l1-instruction{font-size:14px;font-weight:700;}
+.hud-pill{
+font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;
+background:#f1f3f5;border:1px solid #d0d7de;
+}
+#btnSubmitL1,#btnRetryL1{
 border:none;border-radius:6px;padding:4px 10px;
 font-weight:800;background:var(--brand);color:#fff;cursor:pointer;
 }
-#btnSubmitL1:disabled{
+#btnRetryL1{background:#0f766e;display:none;}
+#btnSubmitL1:disabled,#btnRetryL1:disabled{
 opacity:0.6;cursor:not-allowed;
 }
 
@@ -40,7 +45,7 @@ grid-template-columns:auto 1fr;
 grid-template-rows:auto 1fr;
 align-items:start;
 height:100%;width:100%;
-padding-top:40px;padding-left:6px;gap:4px;
+padding-top:44px;padding-left:6px;gap:4px;
 }
 
 /* === Clock === */
@@ -110,13 +115,67 @@ position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
 font-size:9px;font-weight:900;color:#fff;pointer-events:none;
 }
 .part.hand-shape.hour::before{content:"Hour"} .part.hand-shape.minute::before{content:"Minute"}
+
+/* === OTP Auth Modal === */
+.auth-backdrop{
+position:fixed;inset:0;z-index:5000;
+background:rgba(17,17,17,0.72);
+display:flex;align-items:center;justify-content:center;padding:16px;
+touch-action:auto;
+}
+.auth-backdrop.hidden{display:none;}
+.auth-card{
+width:min(420px,100%);background:#fff;border-radius:14px;
+padding:20px;box-shadow:0 16px 40px rgba(0,0,0,0.28);
+display:flex;flex-direction:column;gap:10px;
+}
+.auth-card h2{font-size:18px;}
+.auth-card p{font-size:13px;color:#444;line-height:1.4;}
+.auth-card input{
+width:100%;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:8px;
+font-size:14px;
+}
+.auth-row{display:flex;gap:8px;}
+.auth-card button{
+flex:1;padding:10px 12px;border:none;border-radius:8px;
+font-weight:800;cursor:pointer;background:var(--brand);color:#fff;
+}
+.auth-card button.secondary{background:#334155;}
+.auth-status{font-size:12px;font-weight:700;min-height:18px;color:#0f766e;}
+.auth-status.err{color:#b91c1c;}
 </style>
 </head>
 <body>
 
+<div id="authModal" class="auth-backdrop">
+  <div class="auth-card">
+    <h2>Clock Learning — Student Login</h2>
+    <p>Verify your email with OTP to start Level 1. Rules: <strong>100% score</strong> within <strong>10 minutes</strong>, up to <strong>3 trials</strong>.</p>
+    <input id="inpEmail" type="email" placeholder="Email address *" required />
+    <input id="inpName" type="text" placeholder="Full Name *" required />
+    <input id="inpMobile" type="tel" placeholder="Mobile Number" />
+    <div class="auth-row">
+      <input id="inpClass" type="text" placeholder="Class / Grade" />
+      <input id="inpSchool" type="text" placeholder="School" />
+    </div>
+    <div class="auth-row">
+      <button id="btnSendOtp" type="button" class="secondary">Send OTP</button>
+    </div>
+    <div class="auth-row">
+      <input id="inpOtp" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" />
+      <button id="btnVerifyOtp" type="button">Verify & Start</button>
+    </div>
+    <div id="authStatus" class="auth-status"></div>
+  </div>
+</div>
+
 <div class="floating-top">
-<div class="l1-instruction">L1 — Drag & Drop digits & hands!</div>
-<button id="btnSubmitL1">✅ Submit</button>
+<div class="l1-instruction">L1 — Clock Parts</div>
+<span id="hudTrial" class="hud-pill">Trial: —/3</span>
+<span id="hudTime" class="hud-pill">Time: 0:00:00 / 10:00</span>
+<span id="hudScore" class="hud-pill">Score: —</span>
+<button id="btnRetryL1" type="button">↻ Try Again</button>
+<button id="btnSubmitL1" type="button">✅ Submit</button>
 </div>
 
 <div class="l1-zone">
@@ -130,16 +189,123 @@ font-size:9px;font-weight:900;color:#fff;pointer-events:none;
 
 <script>
 (()=>{
+const API_URL = 'https://script.google.com/macros/s/AKfycbx7ARrYYN5pdLN0e2T-idaHjsDfPOg3d-0gqshRdf10OfnXsa1c4FKhHVQ024LvrJeQ/exec';
+const LEVEL_CODE = 'L1';
+const LEVEL_NAME = 'Clock Parts';
+const MAX_TRIALS = 3;
+const MAX_TIME_SEC = 600; // 10 minutes
+const REQUIRED_PERCENT = 100;
 
 function safePost(msg){ try { parent.postMessage(msg, '*'); } catch(e){} }
 function postTimer(v){ safePost({type:'timer',level:1,value:v}); }
 function postScore(v){ safePost({type:'score',level:1,value:v}); }
 function postPct(v){ safePost({type:'pct',level:1,value:v}); }
 
-let ;
-window.addEventListener('message', (e) => {
+let user = {};
+let trialsUsed = 0;
+let levelPassed = false;
+let submittedLock = false;
+
+const authModal = document.getElementById('authModal');
+const authStatus = document.getElementById('authStatus');
+const hudTrial = document.getElementById('hudTrial');
+const hudTime = document.getElementById('hudTime');
+const hudScore = document.getElementById('hudScore');
+const btnRetry = document.getElementById('btnRetryL1');
+const btnSubmit = document.getElementById('btnSubmitL1');
+
+async function callApi(action, data = {}){
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, ...data })
+  });
+  return res.json();
+}
+
+function setAuthStatus(msg, isErr = false){
+  authStatus.textContent = msg;
+  authStatus.classList.toggle('err', !!isErr);
+}
+
+function updateTrialHud(){
+  const nextTrial = Math.min(MAX_TRIALS, trialsUsed + 1);
+  hudTrial.textContent = levelPassed
+    ? `Trial: ${trialsUsed}/${MAX_TRIALS} (Passed)`
+    : `Trial: ${nextTrial}/${MAX_TRIALS}`;
+}
+
+async function refreshProgress(){
+  if (!user.email && !user.uid) return;
+  try {
+    const res = await callApi('getProgress', {
+      email: user.email || '',
+      uid: user.uid || '',
+      level: LEVEL_CODE
+    });
+    if (res && res.ok && res.progress && res.progress[LEVEL_CODE]){
+      const p = res.progress[LEVEL_CODE];
+      trialsUsed = Number(p.trialsUsed || 0);
+      levelPassed = !!p.passed;
+    } else {
+      trialsUsed = 0;
+      levelPassed = false;
+    }
+    updateTrialHud();
+    if (trialsUsed >= MAX_TRIALS && !levelPassed){
+      btnSubmit.disabled = true;
+      btnRetry.style.display = 'none';
+      alert(`Maximum of ${MAX_TRIALS} trials reached for ${LEVEL_CODE}.`);
+    }
+  } catch (err) {
+    console.error('Progress check failed:', err);
+  }
+}
+
+document.getElementById('btnSendOtp').addEventListener('click', async ()=>{
+  const email = document.getElementById('inpEmail').value.trim().toLowerCase();
+  if (!email) return setAuthStatus('Enter your email first.', true);
+  setAuthStatus('Sending OTP...');
+  try {
+    const res = await callApi('sendOtp', { email });
+    if (res.ok) setAuthStatus(`OTP sent to ${email} (valid ${res.expiresInMinutes || 10} min).`);
+    else setAuthStatus(res.error || 'Failed to send OTP.', true);
+  } catch (err) {
+    setAuthStatus('Network error sending OTP.', true);
+  }
+});
+
+document.getElementById('btnVerifyOtp').addEventListener('click', async ()=>{
+  const email = document.getElementById('inpEmail').value.trim().toLowerCase();
+  const otp = document.getElementById('inpOtp').value.trim();
+  const name = document.getElementById('inpName').value.trim();
+  const mobile = document.getElementById('inpMobile').value.trim();
+  const grade = document.getElementById('inpClass').value.trim();
+  const school = document.getElementById('inpSchool').value.trim();
+
+  if (!email || !otp || !name) return setAuthStatus('Email, Name, and OTP are required.', true);
+  setAuthStatus('Verifying OTP...');
+  try {
+    const res = await callApi('verifyOtp', { email, otp, name, mobile, class: grade, school });
+    if (!res.ok) return setAuthStatus(res.error || 'OTP verification failed.', true);
+    user = res.user || { email, name, mobile, class: grade, school };
+    try { sessionStorage.setItem('clock_user', JSON.stringify(user)); } catch(e){}
+    authModal.classList.add('hidden');
+    await refreshProgress();
+    reset();
+  } catch (err) {
+    setAuthStatus('Network error verifying OTP.', true);
+  }
+});
+
+window.addEventListener('message', async (e) => {
   if (e.data && e.data.type === 'userdata') {
     user = e.data.payload || {};
+    if (user.email || user.uid){
+      authModal.classList.add('hidden');
+      await refreshProgress();
+      reset();
+    }
   }
 });
 
@@ -154,22 +320,28 @@ let timerInt = null;
 let timerStartAt = null;
 let timerValue = '0:00:00';
 let timeSpentSec = 0;
+let timedOut = false;
 
 function stopTimer(){ if(timerInt){ clearInterval(timerInt); timerInt = null; } }
 function startTimer(){
   stopTimer();
+  timedOut = false;
   timerStartAt = Date.now();
   timerInt = setInterval(()=>{
     const sec = Math.floor((Date.now() - timerStartAt)/1000);
     timeSpentSec = sec;
     timerValue = fmtHMS(sec);
+    hudTime.textContent = `Time: ${timerValue} / 10:00`;
     postTimer(timerValue);
+    if (sec >= MAX_TIME_SEC && !submittedLock){
+      timedOut = true;
+      evaluateAndSubmit(true);
+    }
   }, 250);
 }
 
 const board = document.getElementById('boardL1');
 const tray  = document.getElementById('trayL1');
-const btnSubmit = document.getElementById('btnSubmitL1');
 
 function renderSlots(){
   board.innerHTML = '<div class="center-dot"></div>';
@@ -233,6 +405,7 @@ function placeDefault3(){
 
 let dragEl = null, dragKind = null, dragVal = null;
 tray.addEventListener('pointerdown', e=>{
+  if (submittedLock) return;
   const t = e.target.closest('.part'); if(!t) return;
   dragEl = t; dragKind = t.dataset.kind; dragVal = t.dataset.value || null;
   try { dragEl.setPointerCapture(e.pointerId); } catch(err){}
@@ -262,6 +435,7 @@ tray.addEventListener('pointerup', e=>{
 function makeDraggable(el){
   let offX=0, offY=0, active=false;
   el.addEventListener('pointerdown', ev=>{
+    if (submittedLock) return;
     active=true;
     offX = ev.clientX - el.offsetLeft;
     offY = ev.clientY - el.offsetTop;
@@ -316,8 +490,8 @@ function enableRotation(h){
     const ang = Math.atan2(e.clientY - cy, e.clientX - cx);
     h.style.transform = `translate(-50%,-100%) rotate(${(ang*180/Math.PI)+90}deg)`;
   };
-  h.addEventListener('dblclick', e=>{
-    if (rotating) return;
+  h.addEventListener('dblclick', ()=>{
+    if (rotating || submittedLock) return;
     rotating = true;
     const bb = board.getBoundingClientRect();
     cx = bb.left + bb.width/2;
@@ -330,14 +504,7 @@ function enableRotation(h){
   });
 }
 
-btnSubmit.addEventListener('click', ()=>{
-  btnSubmit.disabled = true;
-  safePost({ type: 'disablePlay', level: 1 });
-
-  stopTimer();
-  const currentTimer = timerValue;
-  const timeSec = timeSpentSec;
-
+function computeScore(){
   let nScore = 0;
   board.querySelectorAll('.slot').forEach(sl=>{
     const sn = +sl.dataset.slot;
@@ -355,48 +522,129 @@ btnSubmit.addEventListener('click', ()=>{
       sl.style.background = 'var(--miss)';
     }
   });
-
   let hScore = 0;
   if (board.querySelector('.hand.hour'))   hScore += 0.5;
   if (board.querySelector('.hand.minute')) hScore += 0.5;
+  const total = nScore + hScore;
+  const percent = Math.round((total / 12) * 100);
+  return { total, percent };
+}
 
-  const total  = nScore + hScore;
-  const percent= Math.round((total / 12) * 100);
+async function evaluateAndSubmit(forceTimeout = false){
+  if (submittedLock) return;
+  if (!user.email && !user.uid){
+    authModal.classList.remove('hidden');
+    return setAuthStatus('Please verify your OTP before submitting.', true);
+  }
+  if (trialsUsed >= MAX_TRIALS && !levelPassed){
+    return alert(`Maximum of ${MAX_TRIALS} trials reached for ${LEVEL_CODE}.`);
+  }
+
+  stopTimer();
+  const currentTimer = timerValue;
+  const timeSec = timeSpentSec;
+  const { total, percent } = computeScore();
 
   postScore(total.toFixed(1));
   postPct(percent + '%');
+  hudScore.textContent = `Score: ${percent}%`;
+
+  // Require 100% before submitting unless 10-minute timer expired
+  if (!forceTimeout && percent < REQUIRED_PERCENT){
+    alert(`Score is ${percent}%. You need ${REQUIRED_PERCENT}% before final submission. Fix the highlighted slots and try again (or use Try Again).`);
+    btnRetry.style.display = 'inline-block';
+    startTimer();
+    return;
+  }
+
+  submittedLock = true;
+  btnSubmit.disabled = true;
+  safePost({ type: 'disablePlay', level: 1 });
 
   const payload = {
-    uid:    user.uid   || '',
-    name:   user.name  || '',
-    mobile: user.mobile || user.phone || '',
-    class:  user.class || user.grade || '',
-    school: user.school || '',
-    game:   'Clock Learning',
-    level:  'L1',
-    level_name: 'Clock Parts',
-    score:  total,
-    percent: percent,
+    uid:            user.uid || '',
+    email:          user.email || '',
+    name:           user.name || '',
+    mobile:         user.mobile || user.phone || '',
+    class:          user.class || user.grade || '',
+    school:         user.school || '',
+    game:           'Clock Learning',
+    level:          LEVEL_CODE,
+    level_name:     LEVEL_NAME,
+    score:          total,
+    percent:        percent,
     time_spent_sec: timeSec,
     time_spent_str: currentTimer,
-    started_at: timerStartAt ? new Date(timerStartAt).toISOString() : '',
-    ended_at: new Date().toISOString()
+    started_at:     timerStartAt ? new Date(timerStartAt).toISOString() : '',
+    ended_at:       new Date().toISOString()
   };
 
-  safePost({ type: 'finalResult', level: 1, payload: payload });
+  safePost({ type: 'finalResult', level: 1, payload });
+
+  try {
+    const res = await callApi('submitGame', { payload });
+    if (res && res.ok){
+      trialsUsed = Number(res.trialNo || trialsUsed + 1);
+      levelPassed = !!res.passed;
+      updateTrialHud();
+      if (!levelPassed && Number(res.trialsRemaining || 0) > 0){
+        btnRetry.style.display = 'inline-block';
+      }
+      alert(`Saved Trial ${res.trialNo}/${MAX_TRIALS} (${percent}%). Status: ${res.statusNote}`);
+    } else {
+      alert((res && res.error) || 'Could not save result.');
+    }
+  } catch (err) {
+    alert('Network error submitting result.');
+  }
+}
+
+btnSubmit.addEventListener('click', ()=> evaluateAndSubmit(false));
+
+btnRetry.addEventListener('click', ()=>{
+  if (trialsUsed >= MAX_TRIALS && !levelPassed){
+    return alert(`No trials remaining for ${LEVEL_CODE}.`);
+  }
+  reset();
 });
 
 function reset(){
   stopTimer();
+  submittedLock = false;
+  timedOut = false;
   timerStartAt = null;
   timerValue = '0:00:00';
   timeSpentSec = 0;
+  btnSubmit.disabled = (trialsUsed >= MAX_TRIALS && !levelPassed);
+  btnRetry.style.display = 'none';
+  hudTime.textContent = 'Time: 0:00:00 / 10:00';
+  hudScore.textContent = 'Score: —';
+  updateTrialHud();
   postTimer('0:00:00'); postScore('—'); postPct('—');
   renderSlots(); renderTray();
   requestAnimationFrame(()=>{ placeDefault3(); });
-  setTimeout(()=>{ startTimer(); }, 300);
+  if (user.email || user.uid){
+    setTimeout(()=>{ startTimer(); }, 300);
+  }
 }
-reset();
+
+// Restore session user if present
+try {
+  const saved = sessionStorage.getItem('clock_user');
+  if (saved){
+    user = JSON.parse(saved) || {};
+    if (user.email || user.uid){
+      authModal.classList.add('hidden');
+      refreshProgress().then(reset);
+    }
+  }
+} catch(e){}
+
+if (!user.email && !user.uid){
+  renderSlots();
+  renderTray();
+  requestAnimationFrame(()=>{ placeDefault3(); });
+}
 
 let resizeTimer;
 window.addEventListener('resize', ()=>{
