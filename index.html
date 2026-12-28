@@ -6,8 +6,8 @@
 <title>Clock Learning — Level 1 · Clock Parts</title>
 <style>
 :root{
---bg:#fff;--ink:#111;--brand:#6c5ce7;
---ok:#6ee7b7;--wrong:#ffd6a5;--miss:#c7e9ff;
+  --bg:#fff;--ink:#111;--brand:#6c5ce7;
+  --ok:#6ee7b7;--wrong:#ffd6a5;--miss:#c7e9ff;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{
@@ -138,16 +138,16 @@ function postPct(v){ safePost({type:'pct',level:1,value:v}); }
 
 let ;
 window.addEventListener('message', (e) => {
-if (e.data && e.data.type === 'userdata') {
-user = e.data.payload || {};
-}
+  if (e.data && e.data.type === 'userdata') {
+    user = e.data.payload || {};
+  }
 });
 
 const fmtHMS = s => {
-const h = Math.floor(s/3600);
-const m = Math.floor((s%3600)/60);
-const sec = Math.floor(s%60);
-return `${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+  const h = Math.floor(s/3600);
+  const m = Math.floor((s%3600)/60);
+  const sec = Math.floor(s%60);
+  return `${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
 };
 
 let timerInt = null;
@@ -157,251 +157,251 @@ let timeSpentSec = 0;
 
 function stopTimer(){ if(timerInt){ clearInterval(timerInt); timerInt = null; } }
 function startTimer(){
-stopTimer();
-timerStartAt = Date.now();
-timerInt = setInterval(()=>{
-const sec = Math.floor((Date.now() - timerStartAt)/1000);
-timeSpentSec = sec;
-timerValue = fmtHMS(sec);
-postTimer(timerValue);
-}, 250);
+  stopTimer();
+  timerStartAt = Date.now();
+  timerInt = setInterval(()=>{
+    const sec = Math.floor((Date.now() - timerStartAt)/1000);
+    timeSpentSec = sec;
+    timerValue = fmtHMS(sec);
+    postTimer(timerValue);
+  }, 250);
 }
 
 const board = document.getElementById('boardL1');
-const tray = document.getElementById('trayL1');
+const tray  = document.getElementById('trayL1');
 const btnSubmit = document.getElementById('btnSubmitL1');
 
 function renderSlots(){
-board.innerHTML = '<div class="center-dot"></div>';
-const bb = board.getBoundingClientRect(), cx = bb.width/2, cy = bb.height/2;
-const r = Math.min(bb.width, bb.height)/2 - 20;
-for (let n=1; n<=12; n++){
-const a = (n/12)*2*Math.PI - Math.PI/2;
-const x = cx + r*Math.cos(a), y = cy + r*Math.sin(a);
-const s = document.createElement('div');
-s.className = 'slot';
-s.dataset.slot = n;
-s.style.left = x + 'px';
-s.style.top = y + 'px';
-board.appendChild(s);
-}
+  board.innerHTML = '<div class="center-dot"></div>';
+  const bb = board.getBoundingClientRect(), cx = bb.width/2, cy = bb.height/2;
+  const r = Math.min(bb.width, bb.height)/2 - 20;
+  for (let n=1; n<=12; n++){
+    const a = (n/12)*2*Math.PI - Math.PI/2;
+    const x = cx + r*Math.cos(a), y = cy + r*Math.sin(a);
+    const s = document.createElement('div');
+    s.className = 'slot';
+    s.dataset.slot = n;
+    s.style.left = x + 'px';
+    s.style.top = y + 'px';
+    board.appendChild(s);
+  }
 }
 
 function nearestSlot(px,py){
-let best = null, dist = 1e9;
-board.querySelectorAll('.slot').forEach(s=>{
-const d = Math.hypot((s.offsetLeft - px), (s.offsetTop - py));
-if (d < dist){ dist = d; best = s; }
-});
-return { node: best, dist };
+  let best = null, dist = 1e9;
+  board.querySelectorAll('.slot').forEach(s=>{
+    const d = Math.hypot((s.offsetLeft - px), (s.offsetTop - py));
+    if (d < dist){ dist = d; best = s; }
+  });
+  return { node: best, dist };
 }
 
 function renderTray(){
-tray.innerHTML = '';
-const nums = [1,2,4,5,6,7,8,9,10,11,12].sort(()=>Math.random()-0.5);
-nums.forEach(i=>{
-const d = document.createElement('div');
-d.className='part';
-d.textContent = i;
-d.dataset.kind = 'number';
-d.dataset.value = i;
-tray.appendChild(d);
-});
-['hour','minute'].forEach(k=>{
-const p = document.createElement('div');
-p.className = 'part hand-shape ' + k;
-p.dataset.kind = k;
-tray.appendChild(p);
-});
+  tray.innerHTML = '';
+  const nums = [1,2,4,5,6,7,8,9,10,11,12].sort(()=>Math.random()-0.5);
+  nums.forEach(i=>{
+    const d = document.createElement('div');
+    d.className='part';
+    d.textContent = i;
+    d.dataset.kind = 'number';
+    d.dataset.value = i;
+    tray.appendChild(d);
+  });
+  ['hour','minute'].forEach(k=>{
+    const p = document.createElement('div');
+    p.className = 'part hand-shape ' + k;
+    p.dataset.kind = k;
+    tray.appendChild(p);
+  });
 }
 
 function placeDefault3(){
-const s = board.querySelector('.slot[data-slot="3"]');
-if (!s) return;
-let p = board.querySelector('.placed[data-num="3"]');
-if (!p){
-p = document.createElement('div');
-p.className = 'placed';
-p.textContent = '3';
-p.dataset.num = '3';
-board.appendChild(p);
-makeDraggable(p);
-}
-p.style.left = (s.offsetLeft - 22) + 'px';
-p.style.top = (s.offsetTop - 22) + 'px';
+  const s = board.querySelector('.slot[data-slot="3"]');
+  if (!s) return;
+  let p = board.querySelector('.placed[data-num="3"]');
+  if (!p){
+    p = document.createElement('div');
+    p.className = 'placed';
+    p.textContent = '3';
+    p.dataset.num = '3';
+    board.appendChild(p);
+    makeDraggable(p);
+  }
+  p.style.left = (s.offsetLeft - 22) + 'px';
+  p.style.top  = (s.offsetTop - 22) + 'px';
 }
 
 let dragEl = null, dragKind = null, dragVal = null;
 tray.addEventListener('pointerdown', e=>{
-const t = e.target.closest('.part'); if(!t) return;
-dragEl = t; dragKind = t.dataset.kind; dragVal = t.dataset.value || null;
-try { dragEl.setPointerCapture(e.pointerId); } catch(err){}
+  const t = e.target.closest('.part'); if(!t) return;
+  dragEl = t; dragKind = t.dataset.kind; dragVal = t.dataset.value || null;
+  try { dragEl.setPointerCapture(e.pointerId); } catch(err){}
 });
 tray.addEventListener('pointermove', e=>{
-if (!dragEl) return;
-dragEl.style.position='fixed';
-dragEl.style.left = (e.clientX - dragEl.offsetWidth/2) + 'px';
-dragEl.style.top = (e.clientY - dragEl.offsetHeight/2) + 'px';
-dragEl.style.zIndex = '2000';
+  if (!dragEl) return;
+  dragEl.style.position='fixed';
+  dragEl.style.left = (e.clientX - dragEl.offsetWidth/2) + 'px';
+  dragEl.style.top  = (e.clientY - dragEl.offsetHeight/2) + 'px';
+  dragEl.style.zIndex = '2000';
 });
 tray.addEventListener('pointerup', e=>{
-if (!dragEl) return;
-const bb = board.getBoundingClientRect();
-const x = e.clientX - bb.left, y = e.clientY - bb.top;
-const inside = x>0 && y>0 && x<bb.width && y<bb.height;
-if (inside){
-if (dragKind === 'number') placeNumber(+dragVal, x, y);
-else if (dragKind === 'hour' || dragKind === 'minute') placeHand(dragKind, true);
-dragEl.remove();
-}
-dragEl.style.position=''; dragEl.style.left=''; dragEl.style.top=''; dragEl.style.zIndex='';
-try { dragEl.releasePointerCapture(e.pointerId); } catch(err){}
-dragEl = null; dragKind = null; dragVal = null;
+  if (!dragEl) return;
+  const bb = board.getBoundingClientRect();
+  const x = e.clientX - bb.left, y = e.clientY - bb.top;
+  const inside = x>0 && y>0 && x<bb.width && y<bb.height;
+  if (inside){
+    if (dragKind === 'number') placeNumber(+dragVal, x, y);
+    else if (dragKind === 'hour' || dragKind === 'minute') placeHand(dragKind, true);
+    dragEl.remove();
+  }
+  dragEl.style.position=''; dragEl.style.left=''; dragEl.style.top=''; dragEl.style.zIndex='';
+  try { dragEl.releasePointerCapture(e.pointerId); } catch(err){}
+  dragEl = null; dragKind = null; dragVal = null;
 });
 
 function makeDraggable(el){
-let offX=0, offY=0, active=false;
-el.addEventListener('pointerdown', ev=>{
-active=true;
-offX = ev.clientX - el.offsetLeft;
-offY = ev.clientY - el.offsetTop;
-try { el.setPointerCapture(ev.pointerId); } catch(err){}
-});
-el.addEventListener('pointermove', ev=>{
-if (!active) return;
-el.style.left = (ev.clientX - offX) + 'px';
-el.style.top = (ev.clientY - offY) + 'px';
-});
-el.addEventListener('pointerup', ev=>{
-active=false;
-try { el.releasePointerCapture(ev.pointerId); } catch(err){}
-});
+  let offX=0, offY=0, active=false;
+  el.addEventListener('pointerdown', ev=>{
+    active=true;
+    offX = ev.clientX - el.offsetLeft;
+    offY = ev.clientY - el.offsetTop;
+    try { el.setPointerCapture(ev.pointerId); } catch(err){}
+  });
+  el.addEventListener('pointermove', ev=>{
+    if (!active) return;
+    el.style.left = (ev.clientX - offX) + 'px';
+    el.style.top  = (ev.clientY - offY) + 'px';
+  });
+  el.addEventListener('pointerup', ev=>{
+    active=false;
+    try { el.releasePointerCapture(ev.pointerId); } catch(err){}
+  });
 }
 
 function placeNumber(num, x, y){
-let el = board.querySelector(`.placed[data-num="${num}"]`);
-if(!el){
-el = document.createElement('div');
-el.className = 'placed';
-el.textContent = num;
-el.dataset.num = num;
-board.appendChild(el);
-makeDraggable(el);
-}
-const near = nearestSlot(x, y);
-if (near.node && near.dist < 35){
-el.style.left = (near.node.offsetLeft - 22) + 'px';
-el.style.top = (near.node.offsetTop - 22) + 'px';
-} else {
-el.style.left = (x - 22) + 'px';
-el.style.top = (y - 22) + 'px';
-}
+  let el = board.querySelector(`.placed[data-num="${num}"]`);
+  if(!el){
+    el = document.createElement('div');
+    el.className = 'placed';
+    el.textContent = num;
+    el.dataset.num = num;
+    board.appendChild(el);
+    makeDraggable(el);
+  }
+  const near = nearestSlot(x, y);
+  if (near.node && near.dist < 35){
+    el.style.left = (near.node.offsetLeft - 22) + 'px';
+    el.style.top  = (near.node.offsetTop - 22) + 'px';
+  } else {
+    el.style.left = (x - 22) + 'px';
+    el.style.top  = (y - 22) + 'px';
+  }
 }
 
 function placeHand(kind, rotatable){
-if (board.querySelector(`.hand.${kind}`)) return;
-const h = document.createElement('div');
-h.className = 'hand ' + kind;
-h.style.top = '50%'; h.style.left = '50%';
-h.style.transform = 'translate(-50%,-100%) rotate(0deg)';
-board.appendChild(h);
-makeDraggable(h);
-if (rotatable) enableRotation(h);
+  if (board.querySelector(`.hand.${kind}`)) return;
+  const h = document.createElement('div');
+  h.className = 'hand ' + kind;
+  h.style.top = '50%'; h.style.left = '50%';
+  h.style.transform = 'translate(-50%,-100%) rotate(0deg)';
+  board.appendChild(h);
+  makeDraggable(h);
+  if (rotatable) enableRotation(h);
 }
 
 function enableRotation(h){
-let rotating = false, cx = 0, cy = 0;
-const move = e => {
-if (!rotating) return;
-const ang = Math.atan2(e.clientY - cy, e.clientX - cx);
-h.style.transform = `translate(-50%,-100%) rotate(${(ang*180/Math.PI)+90}deg)`;
-};
-h.addEventListener('dblclick', e=>{
-if (rotating) return;
-rotating = true;
-const bb = board.getBoundingClientRect();
-cx = bb.left + bb.width/2;
-cy = bb.top + bb.height/2;
-window.addEventListener('pointermove', move);
-window.addEventListener('pointerup', ()=>{
-rotating = false;
-window.removeEventListener('pointermove', move);
-}, { once: true });
-});
+  let rotating = false, cx = 0, cy = 0;
+  const move = e => {
+    if (!rotating) return;
+    const ang = Math.atan2(e.clientY - cy, e.clientX - cx);
+    h.style.transform = `translate(-50%,-100%) rotate(${(ang*180/Math.PI)+90}deg)`;
+  };
+  h.addEventListener('dblclick', e=>{
+    if (rotating) return;
+    rotating = true;
+    const bb = board.getBoundingClientRect();
+    cx = bb.left + bb.width/2;
+    cy = bb.top + bb.height/2;
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', ()=>{
+      rotating = false;
+      window.removeEventListener('pointermove', move);
+    }, { once: true });
+  });
 }
 
 btnSubmit.addEventListener('click', ()=>{
-btnSubmit.disabled = true;
-safePost({ type: 'disablePlay', level: 1 });
+  btnSubmit.disabled = true;
+  safePost({ type: 'disablePlay', level: 1 });
 
-stopTimer();
-const currentTimer = timerValue;
-const timeSec = timeSpentSec;
+  stopTimer();
+  const currentTimer = timerValue;
+  const timeSec = timeSpentSec;
 
-let nScore = 0;
-board.querySelectorAll('.slot').forEach(sl=>{
-const sn = +sl.dataset.slot;
-if (sn === 3) return;
-const pl = board.querySelector(`.placed[data-num="${sn}"]`);
-if (pl){
-const near = nearestSlot(pl.offsetLeft + 22, pl.offsetTop + 22);
-if (near.node && +near.node.dataset.slot === sn){
-pl.style.background = 'var(--ok)';
-nScore++;
-} else {
-pl.style.background = 'var(--wrong)';
-}
-} else {
-sl.style.background = 'var(--miss)';
-}
-});
+  let nScore = 0;
+  board.querySelectorAll('.slot').forEach(sl=>{
+    const sn = +sl.dataset.slot;
+    if (sn === 3) return;
+    const pl = board.querySelector(`.placed[data-num="${sn}"]`);
+    if (pl){
+      const near = nearestSlot(pl.offsetLeft + 22, pl.offsetTop + 22);
+      if (near.node && +near.node.dataset.slot === sn){
+        pl.style.background = 'var(--ok)';
+        nScore++;
+      } else {
+        pl.style.background = 'var(--wrong)';
+      }
+    } else {
+      sl.style.background = 'var(--miss)';
+    }
+  });
 
-let hScore = 0;
-if (board.querySelector('.hand.hour')) hScore += 0.5;
-if (board.querySelector('.hand.minute')) hScore += 0.5;
+  let hScore = 0;
+  if (board.querySelector('.hand.hour'))   hScore += 0.5;
+  if (board.querySelector('.hand.minute')) hScore += 0.5;
 
-const total = nScore + hScore;
-const percent= Math.round((total / 12) * 100);
+  const total  = nScore + hScore;
+  const percent= Math.round((total / 12) * 100);
 
-postScore(total.toFixed(1));
-postPct(percent + '%');
+  postScore(total.toFixed(1));
+  postPct(percent + '%');
 
-const payload = {
-uid: user.uid || '',
-name: user.name || '',
-mobile: user.mobile || user.phone || '',
-class: user.class || user.grade || '',
-school: user.school || '',
-game: 'Clock Learning',
-level: 'L1',
-level_name: 'Clock Parts',
-score: total,
-percent: percent,
-time_spent_sec: timeSec,
-time_spent_str: currentTimer,
-started_at: timerStartAt ? new Date(timerStartAt).toISOString() : '',
-ended_at: new Date().toISOString()
-};
+  const payload = {
+    uid:    user.uid   || '',
+    name:   user.name  || '',
+    mobile: user.mobile || user.phone || '',
+    class:  user.class || user.grade || '',
+    school: user.school || '',
+    game:   'Clock Learning',
+    level:  'L1',
+    level_name: 'Clock Parts',
+    score:  total,
+    percent: percent,
+    time_spent_sec: timeSec,
+    time_spent_str: currentTimer,
+    started_at: timerStartAt ? new Date(timerStartAt).toISOString() : '',
+    ended_at: new Date().toISOString()
+  };
 
-safePost({ type: 'finalResult', level: 1, payload: payload });
+  safePost({ type: 'finalResult', level: 1, payload: payload });
 });
 
 function reset(){
-stopTimer();
-timerStartAt = null;
-timerValue = '0:00:00';
-timeSpentSec = 0;
-postTimer('0:00:00'); postScore('—'); postPct('—');
-renderSlots(); renderTray();
-requestAnimationFrame(()=>{ placeDefault3(); });
-setTimeout(()=>{ startTimer(); }, 300);
+  stopTimer();
+  timerStartAt = null;
+  timerValue = '0:00:00';
+  timeSpentSec = 0;
+  postTimer('0:00:00'); postScore('—'); postPct('—');
+  renderSlots(); renderTray();
+  requestAnimationFrame(()=>{ placeDefault3(); });
+  setTimeout(()=>{ startTimer(); }, 300);
 }
 reset();
 
 let resizeTimer;
 window.addEventListener('resize', ()=>{
-clearTimeout(resizeTimer);
-resizeTimer = setTimeout(()=>{ renderSlots(); placeDefault3(); }, 150);
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(()=>{ renderSlots(); placeDefault3(); }, 150);
 });
 })();
 </script>
